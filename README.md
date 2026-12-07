@@ -2,7 +2,7 @@
 
 A simulated six-agent trading desk rendered as a phosphor-green terminal.
 
-**[Live demo](https://quant-desk.pages.dev)** · zero dependencies · one HTML file.
+**[Live demo](https://quant-desk-18q.pages.dev)** · **[source](https://github.com/albertofwb/quant-desk)** · zero dependencies · one HTML file.
 
 > **Everything on screen is simulated.** No wallet, no keys, no exchange connection, no orders.
 > The status bar says `sim · illustrative` and the footer says `read-only feed · no keys`.
