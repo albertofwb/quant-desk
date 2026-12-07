@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>QUANT·DESK — terminal dashboard</title>
+<meta name="description" content="A simulated six-agent trading desk rendered as a phosphor-green terminal. No wallet, no keys, no real orders.">
+<style>
+  :root{
+    --bg:#05080a;
+    --green:#39ff88;
+    --green-d:#1a7042;
+    --green-m:#5cce92;
+    --amber:#ffb21a;
+    --red:#ff4a3e;
+    --white:#d8f6e6;
+    --dim:#8aa79b;
+    --faint:#4d6559;
+    --line:#13302a;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","DejaVu Sans Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:#000;
+    color:var(--white);
+    font-family:var(--mono);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100dvh;
+    padding:8px;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- frame ---------- */
+  .desk{
+    position:relative;
+    width:min(100vw,calc(100dvh*0.75));
+    height:min(calc(100vw/0.75),100dvh);
+    max-width:760px;
+    max-height:1013px;
+    background:var(--bg);
+    padding:clamp(14px,2.4vmin,26px) clamp(16px,2.8vmin,30px);
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    gap:clamp(6px,1.1vmin,12px);
+    overflow:hidden;
+    isolation:isolate;
+    text-shadow:0 0 10px rgba(57,255,136,.16);
+  }
+  /* scanlines */
+  .desk::before{
+    content:"";
+    position:absolute;inset:0;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,.42) 0 1px,transparent 1px 3px);
+    pointer-events:none;z-index:5;
+  }
+  /* vignette + flicker */
+  .desk::after{
+    content:"";
+    position:absolute;inset:-10%;
+    background:radial-gradient(ellipse at 50% 45%,transparent 42%,rgba(0,0,0,.82) 100%);
+    pointer-events:none;z-index:6;
+    animation:flick 7s infinite steps(1);
+  }
+  @keyframes flick{0%,97%{opacity:.92}98%{opacity:.86}99%{opacity:.95}100%{opacity:.9}}
+
+  .row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .xs{font-size:clamp(8px,1.15vmin,11px);letter-spacing:.06em;color:var(--faint);text-transform:uppercase}
+  .sm{font-size:clamp(9px,1.3vmin,13px);letter-spacing:.04em}
+  .md{font-size:clamp(11px,1.7vmin,16px)}
+
+  /* header */
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:700;
+         font-size:clamp(12px,2.1vmin,20px);letter-spacing:.14em;color:var(--green)}
+  .brand i{display:inline-block;width:.42em;height:1em;background:var(--green);
+           box-shadow:0 0 14px rgba(57,255,136,.8);animation:pulse 2.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+  .sub{font-size:clamp(7px,.95vmin,9.5px);color:var(--dim);letter-spacing:.08em;white-space:nowrap}
+  .flag{font-size:clamp(7px,.95vmin,9.5px);color:var(--amber);letter-spacing:.1em;white-space:nowrap}
+
+  hr{border:0;border-top:1px solid var(--line);width:100%}
+  hr.dot{border-top:1px dashed #17352c}
+
+  /* status */
+  .status{display:flex;align-items:center;gap:clamp(8px,1.6vmin,16px);font-size:clamp(7.5px,1vmin,10px);color:var(--dim)}
+  .dot{width:.5em;height:.5em;border-radius:50%;background:var(--green);
+       box-shadow:0 0 8px currentColor;display:inline-block;flex:0 0 auto}
+  .dot.amber{background:var(--amber);color:var(--amber)}
+  .dot.blink{animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:.2}}
+  .status span.k{display:flex;align-items:center;gap:.45em;white-space:nowrap}
+  .clock{margin-left:auto;color:var(--white);font-size:clamp(10px,1.5vmin,15px);letter-spacing:.08em}
+
+  /* pnl */
+  .pnl-lab{font-size:clamp(7px,.95vmin,9.5px);color:var(--dim);letter-spacing:.14em}
+  .pnl-wrap{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+  .pnl{font-size:clamp(28px,6.4vmin,58px);font-weight:700;line-height:.95;letter-spacing:-.02em;color:var(--green);
+       text-shadow:0 0 26px rgba(57,255,136,.45),0 0 60px rgba(57,255,136,.16)}
+  .pnl.neg{color:var(--red);text-shadow:0 0 26px rgba(255,74,62,.45)}
+  .pnl-meta{font-size:clamp(8px,1.1vmin,11px);color:var(--green-m);letter-spacing:.06em}
+  .pnl-right{text-align:right;display:flex;flex-direction:column;gap:2px;padding-bottom:.35em}
+  .pnl-right b{font-size:clamp(10px,1.5vmin,15px);color:var(--green);font-weight:700}
+  .pnl-right span{font-size:clamp(7px,.95vmin,9.5px);color:var(--faint);letter-spacing:.08em}
+
+  /* spark */
+  .spark{width:100%;height:clamp(64px,12.5vmin,124px);display:block;margin-top:2px}
+
+  /* agents */
+  .agents{display:flex;flex-direction:column;gap:clamp(3px,.7vmin,7px)}
+  .agent{display:grid;grid-template-columns:1.1em 6.6em 8.5em 3.6em 1fr;
+         align-items:center;gap:.5em;font-size:clamp(8px,1.15vmin,11.5px)}
+  .agent .nm{color:var(--white);letter-spacing:.06em}
+  .agent.hot .nm{color:var(--amber)}
+  .agent .val{color:var(--green-m)}
+  .agent .lat{color:var(--faint);text-align:right;letter-spacing:.04em}
+  .agent .dot{width:.5em;height:.5em}
+  .agent.hot .dot{background:var(--amber);color:var(--amber)}
+  .track{height:4px;background:#0f1c17;overflow:hidden}
+  .track i{display:block;height:100%;background:var(--green-d);width:20%;transition:width .18s linear}
+  .agent.hot .track i{background:var(--amber)}
+
+  /* log */
+  .log{flex:0 0 auto;display:flex;flex-direction:column;justify-content:flex-end;
+       gap:clamp(2px,.55vmin,5px);overflow:hidden;min-height:0}
+  .ln{display:grid;grid-template-columns:5.4em 6.8em 1fr;gap:.6em;
+      font-size:clamp(7.5px,1.06vmin,10.5px);white-space:nowrap;overflow:hidden;line-height:1.35}
+  .ln .t{color:var(--faint)}
+  .ln .w{color:var(--green-m)}
+  .ln .m{color:var(--green-m);overflow:hidden;text-overflow:ellipsis}
+  .ln.warn .w,.ln.warn .m{color:var(--amber)}
+  .ln.veto .w,.ln.veto .m{color:var(--red)}
+  .ln.dim .m{color:var(--dim)}
+  .ln.future{opacity:.17}
+  .ln.future .m{filter:blur(.3px)}
+  .caret{display:inline-block;width:.5em;height:.95em;background:var(--green);
+         translate:0 .12em;animation:blink 1s steps(1) infinite}
+
+  /* tape */
+  /* positions */
+  .poshead,.pos{display:grid;grid-template-columns:1.5fr .9fr 1fr 1.05fr 1.05fr 1.1fr;
+                gap:.55em;font-size:clamp(7.5px,1.02vmin,10px);align-items:baseline}
+  .poshead{color:var(--faint);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.15em}
+  .pos{white-space:nowrap;line-height:1.45}
+  .pos .pair{color:var(--white)}
+  .pos .side.long{color:var(--green)}
+  .pos .side.short{color:var(--amber)}
+  .pos .num{color:var(--dim)}
+  .pos .pn{color:var(--green-m)}
+  .pos .pn.neg{color:var(--red)}
+  .pos.pending{opacity:.5}
+
+  .tape{position:relative;overflow:hidden;height:1.25em;font-size:clamp(7.5px,1.02vmin,10px);
+        -webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);
+        mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
+  .tape .strip{position:absolute;inset:0;display:flex;gap:0;will-change:transform}
+  .tape span{display:inline-flex;gap:.55em;padding-right:2.1em;white-space:nowrap;align-items:baseline}
+  .tape .s{color:var(--white)}
+  .tape .p{color:var(--green-m)}
+  .tape .u{color:var(--green)}
+  .tape .d{color:var(--red)}
+  .tape.faint .s,.tape.faint .p{color:#2b463c}
+  .tape.faint .u{color:#255c42}
+  .tape.faint .d{color:#5c2a24}
+
+  /* exposure */
+  .expo{display:flex;align-items:center;gap:.8em;font-size:clamp(7.5px,1.02vmin,10px);color:var(--faint)}
+  .expo .track{flex:1;height:6px}
+  .expo .track i{background:var(--green-d);width:40%}
+
+  .kpis{display:flex;justify-content:space-between;gap:.6em;font-size:clamp(7.5px,1.02vmin,10px);color:var(--dim)}
+  .kpis b{color:var(--green-m);font-weight:400}
+  .kpis .r{margin-left:auto;color:var(--amber)}
+
+  footer{display:flex;flex-direction:column;gap:clamp(3px,.6vmin,6px)}
+  .foot{display:flex;justify-content:space-between;font-size:clamp(7px,.92vmin,9px);color:var(--faint);letter-spacing:.08em}
+  .prog{height:3px;background:#0f1c17;overflow:hidden}
+  .prog i{display:block;height:100%;width:0;background:var(--green-d);box-shadow:0 0 8px rgba(57,255,136,.35)}
+</style>
+</head>
+<body>
+<main class="desk" id="desk">
+
+  <header>
+    <div class="brand"><i></i>QUANT·DESK</div>
+    <div class="sub">sol-perp · six agents · hard handoffs</div>
+    <div class="flag">sim · illustrative</div>
+  </header>
+  <hr>
+
+  <div class="status">
+    <span class="k"><i class="dot blink"></i>live</span>
+    <span class="k"><i class="dot"></i>jito</span>
+    <span class="k" id="rpc"><i class="dot"></i>rpc 18ms</span>
+    <span class="clock" id="clock">12:41:07</span>
+  </div>
+  <hr class="dot">
+
+  <section>
+    <div class="pnl-lab">NET P&amp;L · SESSION</div>
+    <div class="pnl-wrap">
+      <div>
+        <div class="pnl" id="pnl">+$0.00</div>
+        <div class="pnl-meta" id="pnlmeta">+0.00% &nbsp;vs $352.46 start</div>
+      </div>
+      <div class="pnl-right">
+        <b id="d24">24h +18.40%</b>
+        <span id="eqv">eq $352.46</span>
+      </div>
+    </div>
+    <svg class="spark" id="spark" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#39ff88" stop-opacity=".22"/>
+          <stop offset="100%" stop-color="#39ff88" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path id="area" fill="url(#fill)" stroke="none" d=""/>
+      <path id="line" fill="none" stroke="#39ff88" stroke-width="2.2" stroke-linejoin="round"
+            stroke-linecap="round" d=""/>
+      <circle id="tip" r="3.4" fill="#39ff88"/>
+    </svg>
+    <div class="row">
+      <span class="xs">equity · last 60 min</span>
+      <span class="xs" id="evcount">0 events</span>
+    </div>
+  </section>
+  <hr>
+
+  <section>
+    <div class="row"><span class="sm">AGENTS</span><span class="xs" style="color:var(--green)">6 / 6 up</span></div>
+    <div class="agents" id="agents"></div>
+  </section>
+  <hr>
+
+  <div class="row"><span class="sm">LOG</span><span class="xs">agent handoffs</span></div>
+  <div class="log" id="log"></div>
+
+  <div class="row"><span class="sm">POSITIONS</span><span class="xs" id="poscount">2 open</span></div>
+  <div class="poshead"><span>pair</span><span>side</span><span>size</span><span>entry</span><span>mark</span><span>pnl</span></div>
+  <div id="positions" style="display:flex;flex-direction:column;gap:.15em"></div>
+  <hr class="dot">
+
+  <div class="tape" aria-hidden="true"><div class="strip" id="tape1"></div></div>
+  <div class="tape faint" aria-hidden="true"><div class="strip" id="tape2"></div></div>
+
+  <div class="expo">
+    <span>EXPOSURE</span>
+    <div class="track"><i id="expobar"></i></div>
+    <span id="expopct">28% of book</span>
+  </div>
+  <div class="kpis">
+    <span>gross <b>$182</b></span><span>net <b>$118</b></span>
+    <span>max dd <b>-3.6%</b></span><span class="r">slip avg 0.42%</span>
+  </div>
+  <hr>
+
+  <footer>
+    <div class="foot">
+      <span>trades <b id="trades" style="color:var(--green-m);font-weight:400">6</b></span>
+      <span>hit <b id="hit" style="color:var(--green-m);font-weight:400">75%</b></span>
+      <span>avg hold 4.2m</span>
+      <span>fees $4.10</span>
+      <span style="color:var(--amber)">paper</span>
+    </div>
+    <div class="foot"><span>session</span><span id="progpct">0%</span></div>
+    <div class="prog"><i id="prog"></i></div>
+    <div class="foot" style="color:#22302b">QUANT·DESK v0.4.1 · local · read-only feed · no keys</div>
+  </footer>
+</main>
+
+<script>
+(() => {
+  const DUR = 9, START = 352.46;
+  const $ = id => document.getElementById(id);
+
+  /* ---- deterministic equity curve (dollars) ---- */
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let v = START; const EQ = [];
+  for (let i = 0; i < 240; i++) {
+    v += 0.34 + (rnd() - 0.5) * 4.8;
+    if (i >= 120 && i < 133) v += 4.6;
+    if (i === 133) v += 62;
+    if (i === 176) v -= 19.5;
+    EQ.push(v);
+  }
+
+  /* ---- scripted log ---- */
+  const LOG = [
+    [0.30, 'scout',    'scan  #4128  +118 pairs  lp>25k ok', ''],
+    [0.85, 'filter',   'drop  7  dev_hold 41%  mint_auth on', 'warn'],
+    [1.40, 'analyst',  'score 82  flow z=3.1  holders 1.2k', ''],
+    [1.95, 'risk',     'gates  ok  liq 68k  slip<=0.8%', ''],
+    [2.50, 'executor', 'open  LONG  $120  @ 0.00413  jito', ''],
+    [3.15, 'scout',    'scan  #4151  +143 pairs  skip 2', ''],
+    [3.75, 'logger',   'row   119  pnl +1.8%  hold 84s', 'dim'],
+    [4.35, 'executor', 'close LONG  +$28.64  fill 0.00426', ''],
+    [5.05, 'analyst',  'score 94  flow z=4.8  top100 31%', ''],
+    [5.55, 'risk',     'warn  top10 hold 31%  size 0.5x', 'warn'],
+    [6.10, 'executor', 'open  LONG  $60  @ 0.00982  jito', ''],
+    [6.65, 'risk',     'VETO  mint freeze auth  ->  drop', 'veto'],
+    [7.20, 'scout',    'scan  #4203  +161 pairs  dev_new 12', ''],
+    [7.80, 'logger',   'session  9 trades  6w/3l  fees $4.1', 'dim']
+  ];
+
+  const AGENTS = [
+    ['scout',    t => `${338 + Math.floor(t * 17)} pairs`,  '12 ms'],
+    ['filter',   t => `${41 + Math.floor(t * 1.6)} passed`, '8 ms'],
+    ['analyst',  t => `${7 + Math.floor(t * 0.6)} scored`,  '41 ms'],
+    ['executor', t => `${2 + (t > 2.5 && t < 4.5 ? 1 : 0)} open`, '3 ms'],
+    ['risk',     t => `${t > 6.6 ? 1 : 0} veto`, '2 ms'],
+    ['logger',   t => `${118 + Math.floor(t * 2.2)} rows`, '1 ms']
+  ];
+
+  const POS = [
+    ['SOL-PERP','LONG','$120','0.00413',0.00426],
+    ['WIF-PERP','SHORT','$60','2.418',2.404],
+  ];
+  const posEl = document.getElementById('positions');
+  POS.forEach(([pair,side,size,entry],i)=>{
+    const d=document.createElement('div');
+    d.className='pos'+(i===1?' pending':'');
+    d.innerHTML=`<span class="pair">${pair}</span>
+      <span class="side ${side.toLowerCase()}">${side}</span>
+      <span class="num">${size}</span><span class="num">${entry}</span>
+      <span class="num mk"></span><span class="pn px"></span>`;
+    posEl.appendChild(d);
+  });
+
+  const TAPE = [['SOL','214.82','+2.41%',1],['BTC','96,412','+1.12%',1],
+                ['ETH','3,846.5','+0.84%',1],['JUP','0.9213','-1.37%',0],
+                ['WIF','2.418','+6.92%',1],['BONK','0.0000312','-2.05%',0],
+                ['PYTH','0.4187','+0.61%',1],['RAY','5.284','+3.15%',1]];
+
+  /* ---- build static parts ---- */
+  const agentsEl = $('agents');
+  AGENTS.forEach(([n], i) => {
+    const d = document.createElement('div');
+    d.className = 'agent'; d.dataset.i = i;
+    d.innerHTML = `<i class="dot"></i><span class="nm">${n}</span>
+      <span class="val"></span><span class="lat">${AGENTS[i][2]}</span>
+      <span class="track"><i></i></span>`;
+    agentsEl.appendChild(d);
+  });
+
+  const tapeHTML = list => list.map(([s,p,c,g]) =>
+    `<span><span class="s">${s}</span><span class="p">${p}</span>
+     <span class="${g?'u':'d'}">${c}</span></span>`).join('');
+  const REV = [...TAPE].reverse();
+  $('tape1').innerHTML = tapeHTML(TAPE).repeat(4);
+  $('tape2').innerHTML = tapeHTML(REV).repeat(4);
+  const tapeW = () => Math.max(1, $('tape1').scrollWidth / 4);
+
+  /* ---- animation ---- */
+  const clamp = (x,a,b) => Math.max(a, Math.min(b, x));
+  const clockOf = t => { const s = 7 + Math.floor(t); return `12:41:${String(s % 60).padStart(2,'0')}`; };
+
+  let shown = 0, t0 = performance.now();
+
+  function frame(now) {
+    const t = ((now - t0) / 1000) % DUR;
+
+    /* pnl + spark */
+    const idx = clamp(Math.floor(t / DUR * 239), 0, 239);
+    const pnl = EQ[idx] - START;
+    const up = pnl >= 0;
+    const el = $('pnl');
+    el.textContent = `${up ? '+' : '-'}$${Math.abs(pnl).toFixed(2)}`;
+    el.classList.toggle('neg', !up);
+    $('pnlmeta').innerHTML = `${(pnl / START * 100 >= 0 ? '+' : '')}${(pnl / START * 100).toFixed(2)}% &nbsp;vs $${START.toFixed(2)} start`;
+    $('d24').textContent = `24h +${(18.4 + pnl * 0.06).toFixed(2)}%`;
+    $('eqv').textContent = `eq $${EQ[idx].toFixed(2)}`;
+    $('clock').textContent = clockOf(t);
+
+    /* sparkline path */
+    const upto = Math.max(2, Math.floor(240 * Math.min(1, .16 + t / DUR * .96)));
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < upto; i++) { lo = Math.min(lo, EQ[i]); hi = Math.max(hi, EQ[i]); }
+    const rng = Math.max(1, hi - lo);
+    let dLine = '';
+    for (let i = 0; i < upto; i++) {
+      const x = (i / Math.max(1, upto - 1)) * 600;
+      const y = 116 - ((EQ[i] - lo) / rng) * 104;
+      dLine += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+    }
+    $('line').setAttribute('d', dLine);
+    $('area').setAttribute('d', dLine + `L600 120 L0 120 Z`);
+    const lastX = 600;
+    const lastY = 116 - ((EQ[upto-1] - lo) / rng) * 104;
+    $('tip').setAttribute('cx', lastX); $('tip').setAttribute('cy', lastY);
+
+    /* agents */
+    [...agentsEl.children].forEach((row, i) => {
+      const hot = (Math.floor(t * 3 + i) % 6) === 0;
+      row.classList.toggle('hot', hot);
+      row.querySelector('.val').textContent = AGENTS[i][1](t);
+      const w = 16 + 72 * Math.abs(Math.sin(t * 1.7 + i * .9));
+      row.querySelector('.track i').style.width = w + '%';
+    });
+
+    /* log */
+    const logEl = $('log');
+    const live = LOG.filter(l => t >= l[0]);
+    const newest = live[live.length - 1];
+    let html = '';
+    LOG.forEach(([tt, who, msg, cls]) => {
+      const future = t < tt;
+      const isNewest = newest && newest[0] === tt && !future;
+      const typed = isNewest && msg.length > 1
+        ? msg.slice(0, Math.max(1, Math.floor((t - tt) * 95))) : msg;
+      const caret = isNewest && typed.length < msg.length ? '<span class="caret"></span>' : '';
+      html += `<div class="ln ${cls}${future ? ' future' : ''}"><span class="t">${future ? '--:--:--' : clockOf(tt)}</span>
+               <span class="w">${who.padEnd(9)}</span>
+               <span class="m">${future ? msg : typed}${caret}</span></div>`;
+    });
+    logEl.innerHTML = html;
+    $('evcount').textContent = `${LOG.filter(l => t >= l[0]).length} events`;
+
+    /* tape */
+    const tw = tapeW();
+    $('tape1').style.transform = `translateX(${-((t * 46) % tw)}px)`;
+    $('tape2').style.transform = `translateX(${-tw + ((t * 34) % tw)}px)`;
+
+    /* exposure */
+    const expo = .28 + .42 * Math.abs(Math.sin(t * .55));
+    $('expobar').style.width = (expo * 100) + '%';
+    $('expopct').textContent = `${Math.round(expo * 100)}% of book`;
+
+    /* positions */
+    [...posEl.children].forEach((row,i)=>{
+      const base = POS[i][4];
+      const wob = base * (1 + 0.004 * Math.sin(t * 1.3 + i * 2.1));
+      const ent = parseFloat(POS[i][3]);
+      const long = POS[i][1] === 'LONG';
+      const pct = (long ? (wob - ent) / ent : (ent - wob) / ent) * 100;
+      row.querySelector('.mk').textContent = wob.toFixed(wob < 1 ? 5 : 3);
+      const px = row.querySelector('.px');
+      px.textContent = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+      px.classList.toggle('neg', pct < 0);
+    });
+
+    /* counters */
+    const trades = 6 + (t > 4.35 ? 1 : 0) + (t > 6.10 ? 1 : 0) + (t > 7.8 ? 1 : 0);
+    $('trades').textContent = trades;
+    $('hit').textContent = `${t > 6.7 ? 70 : 75}%`;
+
+    /* progress */
+    $('prog').style.width = (t / DUR * 100) + '%';
+    $('progpct').textContent = Math.round(t / DUR * 100) + '%';
+
+    /* rpc dot turns amber after the veto */
+    $('rpc').querySelector('.dot').classList.toggle('amber', t > 6.6);
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
