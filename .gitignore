@@ -3,3 +3,4 @@ node_modules/
 desk/
 f*.png
 *.log
+.wrangler/
